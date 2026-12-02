@@ -1,10 +1,10 @@
 import logfire
 from tenacity import before_sleep_log, retry, stop_after_attempt, wait_exponential
 from app.prompts.all_prompts import get_technical_responder_prompt , get_conversational_responder_prompt
-from app.gateway import extract_cache_status, portkey_client
+from app.gateway.client import portkey_client
 
 from app.agents.state import AgentState
-from app.config import settings
+from app.configs.config import settings
 
 
 
@@ -40,19 +40,19 @@ def generate_node(state: AgentState):
 
         prompt = get_technical_responder_prompt(query=query, tech_context=full_context, conver_context=history_str) 
 
-    with logfire.span("✍️ LLM Synthesis"):
+    with logfire.span("LLM Synthesis"):
         try:
             response = _generate_response(prompt)
             content = response.choices[0].message.content
-            cache_status = extract_cache_status(response)
+            cache_status = portkey_client.extract_cache_status(response)
             is_cache_hit = cache_status == "HIT"
 
             if is_cache_hit:
-                logfire.info("⚡ Gateway Cache Hit — response served from Portkey cache.")
-                plan_update = state["plan"] + ["Cache: Hit ⚡"]
+                logfire.info("Gateway Cache Hit — response served from Portkey cache.")
+                plan_update = state["plan"] + ["Cache: Hit"]
                 status = "Cache hit — instant response."
             else:
-                logfire.info("✅ Response synthesised via LLM.")
+                logfire.info("Response synthesised via LLM.")
                 plan_update = state["plan"]
                 status = "Response generated."
 
@@ -76,7 +76,9 @@ def generate_node(state: AgentState):
 )
 def _generate_response(prompt: str):
     """Call the LLM gateway with retry logic for transient failures."""
-    return portkey_client.chat.completions.create(
+        
+    client = portkey_client.get_raw_client()
+    return client.chat.completions.create(
         model=f"@{settings.PORTKEY_PRIMARY_SLUG}/llama-3.1-70b-versatile",
         messages=[{"role": "user", "content": prompt}],
     )

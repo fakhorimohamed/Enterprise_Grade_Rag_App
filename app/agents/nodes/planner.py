@@ -1,13 +1,11 @@
 import logfire 
 from app.agents.state import AgentState
-from app.Gateway.client import PortkeyClient 
-from app.prompts.planner_prompt import get_planner_prompt
+from app.gateway.client import portkey_client
+from app.prompts.all_prompts import get_planner_prompt
 
 
-
-portkey_client = PortkeyClient()
-
-llm = portkey_client.get_langchain_llm(feature ="planner") 
+ 
+llm = portkey_client.get_langchain_llm(model_name="gemini-1.5-flash") 
 
 
 def planner_node (state: AgentState) -> dict:

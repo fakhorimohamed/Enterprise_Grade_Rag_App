@@ -35,3 +35,6 @@ pdfplumber                  # Fallback PDF parser for scanned/complex layouts
 langsmith                   # Specialized tracing for LangChain/LangGraph
 logfire[fastapi,requests]   # Pydantic Logfire — FastAPI + requests instrumentation
 loguru                      # Enhanced logging for Python
+
+redis
+pytest

@@ -65,19 +65,19 @@ class RerankService:
             return []
 
         if not getattr(settings, "JINA_API_KEY", None):
-            logfire.warning("⚠️ JINA_API_KEY not set — skipping reranking.")
+            logfire.warning("JINA_API_KEY not set — skipping reranking.")
             return documents[:top_n]
 
         start_time = time.time()
-        logfire.info(f"📡 [Reranker] Sending {len(documents)} docs to Jina Reranker API...")
+        logfire.info(f"[Reranker] Sending {len(documents)} docs to Jina Reranker API...")
 
         try:
             reranked_docs = self._rank_with_retry(query, documents, top_n)
             duration = time.time() - start_time
-            logfire.info(f"✅ [Reranker] Done in {duration:.2f}s.")
+            logfire.info(f"[Reranker] Done in {duration:.2f}s.")
             return reranked_docs
         except Exception as e:
-            logfire.error(f"❌ [Reranker] Semantic Reranking Failed after retries: {e}")
+            logfire.error(f"[Reranker] Semantic Reranking Failed after retries: {e}")
             # Fallback to the original order to ensure the user still gets an answer
             return documents[:top_n]
 

@@ -35,7 +35,10 @@ class Settings (BaseSettings) :
     #---------------Gemini API-Key ------------#
     GEMINI_API_KEY :str 
     
-    
+    #securing the API with a key
+    RAG_API_KEY: str | None = None 
+    RATE_LIMIT_PER_MINUTE: int = 20
+
     # --- PORTKEY LLM GATEWAY ---
     PORTKEY_API_KEY: str
     PORTKEY_PRIMARY_SLUG: str = "gemini-prod"
