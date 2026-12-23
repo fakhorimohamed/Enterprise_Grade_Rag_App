@@ -5,7 +5,7 @@ from app.prompts.all_prompts import get_planner_prompt
 
 
  
-llm = portkey_client.get_langchain_llm(model_name="gemini-1.5-flash") 
+llm = portkey_client.get_langchain_llm(model_name="primary-model") 
 
 
 def planner_node (state: AgentState) -> dict:
@@ -17,7 +17,8 @@ def planner_node (state: AgentState) -> dict:
         role = "User" if msg["role"] == "user" else "Assistant"
         history += f"{role}: {msg['content']}\n"
     
-    user_message = state["messages"][:-1]["content"] if state["messages"] else "" 
+    # ✅ [-1] returns the last message
+    user_message = state["messages"][-1]["content"] if state["messages"] else ""
 
     prompt = get_planner_prompt(query=user_message , context=history)
 

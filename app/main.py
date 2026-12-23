@@ -179,7 +179,7 @@ def startup_event():
         failed = [name for name, r in connection_results.items() if not r.healthy]
         raise RuntimeError(f"STRICT_STARTUP enabled; failing services: {', '.join(failed)}")
 
-    if not settings.API_KEY:
+    if not settings.RAG_API_KEY:
         logfire.warning("RAG_API_KEY is not set — /query is open to anyone. Set it in production.")
 
 

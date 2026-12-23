@@ -79,6 +79,6 @@ def _generate_response(prompt: str):
         
     client = portkey_client.get_raw_client()
     return client.chat.completions.create(
-        model=f"@{settings.PORTKEY_PRIMARY_SLUG}/llama-3.1-70b-versatile",
+        model="primary-model",
         messages=[{"role": "user", "content": prompt}],
     )

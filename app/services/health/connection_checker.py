@@ -99,18 +99,24 @@ def _check_qdrant() -> ConnectionResult:
         return ConnectionResult("qdrant", False, str(e))
 
 
-def _check_portkey_gateway() -> ConnectionResult:
-    """Verify Portkey LLM gateway responds to a minimal completion."""
+def _check_llm_gateway() -> ConnectionResult:
+    """Verify LiteLLM proxy responds to a minimal completion."""
     try:
-        resp = portkey_client.chat.completions.create(
-            model=f"@{settings.PORTKEY_PRIMARY_SLUG}/gpt-5-mini",
-            messages=[{"role": "user", "content": "Say hello in one word."}],
-            max_completion_tokens=100,
+        # This import works whether you use 'litellm_client' or the 'portkey_client' alias
+        from app.gateway.client import litellm_client
+        
+        client = litellm_client.get_sync_client()
+        resp = client.chat.completions.create(
+            model="primary-model",  # Matches your LiteLLM config.yaml
+            messages=[{"role": "user", "content": "ping"}],
+            max_tokens=5,
             timeout=10,
         )
-        if resp.choices and resp.choices[0].message.content is not None:
-            return ConnectionResult("llm_gateway", True, "Portkey gateway reachable")
-        raise RuntimeError("empty response")
+        
+        if resp.choices and resp.choices[0].message.content:
+            return ConnectionResult("llm_gateway", True, "LiteLLM gateway reachable")
+        raise RuntimeError("Empty response from LiteLLM")
+        
     except Exception as e:
         logfire.warning(f"LLM gateway health check failed: {e}")
         return ConnectionResult("llm_gateway", False, str(e))
@@ -208,7 +214,7 @@ _CHECKERS: list[Callable[[], ConnectionResult]] = [
     _check_neon_postgres,
     _check_upstash_redis,
     _check_qdrant,
-    _check_portkey_gateway,
+    _check_llm_gateway,
     _check_jina_embeddings,
     _check_jina_reranker,
     _check_logfire,

@@ -1,6 +1,6 @@
 from re import S
-
-from pydantic import Field , AliasChoices
+from urllib.parse import quote, urlunsplit
+from pydantic import Field , AliasChoices ,field_validator
 from pydantic_settings import BaseSettings  , SettingsConfigDict
 
 class Settings (BaseSettings) :
@@ -19,6 +19,9 @@ class Settings (BaseSettings) :
         env_file_encoding="utf-8",
         extra="ignore",
     )
+    #-------------------BACKEND URL ----------------#
+
+    BACKEND_URL : str 
     
     #-------------------JINA API KEY (embeddings + reranker) -----------#
     JINA_API_KEY : str 
@@ -34,27 +37,45 @@ class Settings (BaseSettings) :
     
     #---------------Gemini API-Key ------------#
     GEMINI_API_KEY :str 
-    
-    #securing the API with a key
-    RAG_API_KEY: str | None = None 
-    RATE_LIMIT_PER_MINUTE: int = 20
+    #---------------Gemini API-Key for Guardrails ------------#
+    GEMINI_API_KEY_GAR :str
 
-    # --- PORTKEY LLM GATEWAY ---
-    PORTKEY_API_KEY: str
-    PORTKEY_PRIMARY_SLUG: str = "gemini-prod"
-    PORTKEY_FALLBACK_SLUG: str = "groq-prod"
-    PORTKEY_PRIMARY_CONFIG_ID: str
-
+    # --- LITELLM GATEWAY (Replaced Portkey) -----------------------------
+    LITELLM_API_BASE: str = "http://localhost:4000"
+    LITELLM_MASTER_KEY: str 
     # --- QDRANT VECTOR DB ---
+    
+    QDRANT_URL: str = Field(validation_alias=AliasChoices("QDRANT_URL", "QDRANT_CLUSTER_ENDPOINT"))
     QDRANT_CLUSTER_ENDPOINT: str = "https://bfedb5fe-294f-4631-8fe4-d347453614dd.sa-east-1-0.aws.cloud.qdrant.io" ,
     QDRANT_API_KEY: str | None = None
     QDRANT_COLLECTION: str = "enterprise_rag"
+
+    # --- UPSTASH REDIS (rate limiting) ---
+    UPSTASH_REDIS_REST_URL: str
+    UPSTASH_REDIS_REST_TOKEN: str
+
+    #--------securing the API with a key-------#
+    RAG_API_KEY: str | None = Field(default=None, alias="RAG_API_KEY")
+    RATE_LIMIT_PER_MINUTE: int = 20
+    STRICT_STARTUP: bool = False
 
     # --- OBSERVABILITY ---
     
     LOGFIRE_TOKEN: str | None = None
     LOGFIRE_BASE_URL: str| None = None
 
+    LANGSMITH_TRACING: str = "true"
+    LANGSMITH_API_KEY: str | None = None
+    LANGSMITH_PROJECT: str = "rag_scale_test"
+    LANGSMITH_ENDPOINT: str = "https://api.smith.langchain.com"
+
+    @field_validator("QDRANT_API_KEY", mode="before")
+    @classmethod
+    def _empty_qdrant_key_as_none(cls, v):
+        """Treat empty QDRANT_API_KEY as unset so local Qdrant doesn't receive a blank header."""
+        if v == "" or v is None:
+            return None
+        return v
     @property 
     def postgres_uri(self)-> str :
         """LangGraph Postgres checkpointer URI (Neon).
@@ -67,6 +88,19 @@ class Settings (BaseSettings) :
         if "?" in base :
             return f"{base}&{keep_alive}"
         return f"{base}?{keep_alive}"
+
+    @property
+    def redis_url(self) -> str:
+        """TLS Redis URL derived from Upstash REST credentials.
+
+        Upstash exposes the same host for REST and TLS Redis. The REST token is
+        used as the Redis password under the default username. The result is
+        passed to `limits` for rate limiting and to the health checker.
+        """
+        host = self.UPSTASH_REDIS_REST_URL.replace("https://", "").rstrip("/")
+        token = quote(self.UPSTASH_REDIS_REST_TOKEN, safe="")
+        netloc = f"default:{token}@{host}"
+        return urlunsplit(("rediss", netloc, "/0", "ssl_cert_reqs=required", ""))
 
 # Singleton used across the app.
 settings = Settings()

@@ -1,0 +1,22 @@
+model_list:
+  # PRIMARY: Google Gemini
+  - model_name: primary-model
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+
+  # FALLBACK: Groq
+  - model_name: fallback-model
+    litellm_params:
+      model: groq/openai/gpt-oss-120b
+      api_key: os.environ/GROQ_API_KEY
+
+router_settings:
+  fallbacks:
+    - primary-model: [fallback-model]
+
+litellm_settings:
+  drop_params: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

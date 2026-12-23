@@ -1,5 +1,5 @@
-import logfire
 from langchain_openai import ChatOpenAI
+import logfire
 from nemoguardrails import LLMRails, RailsConfig
 
 from app.configs.config import settings
@@ -11,16 +11,25 @@ _rails: LLMRails | None = None
 def initialize_rails() -> None:
     """
     Build the NeMo LLMRails singleton at app startup.
-    Uses OpenAI gpt-5-mini for fast intent classification at the gate.
+    Routes Guardrails through LiteLLM for centralized routing (Gemini primary, Groq fallback).
     """
     global _rails
 
-    guard_llm = ChatOpenAI(api_key=settings.OPENAI_API_KEY, model="gpt-5-mini")
+    # ✅ Use ChatOpenAI to talk to LiteLLM, not ChatGoogleGenerativeAI
+    guard_llm = ChatOpenAI(
+        model="primary-model",  # Matches the model_name in your LiteLLM config.yaml
+        base_url=f"{settings.LITELLM_API_BASE}/v1",  # e.g., http://localhost:4000/v1
+        api_key=settings.LITELLM_MASTER_KEY,         # Your LiteLLM master key
+        temperature=0.0,
+    )
 
-    config = RailsConfig.from_content(colang_content=COLANG_CONTENT, yaml_content=YAML_CONTENT)
+    config = RailsConfig.from_content(
+        colang_content=COLANG_CONTENT, 
+        yaml_content=YAML_CONTENT
+    )
 
     _rails = LLMRails(config, llm=guard_llm)
-    logfire.info("NeMo Guardrails initialised (gpt-5-mini).")
+    logfire.info("NeMo Guardrails initialised (Routed via LiteLLM).")
 
 
 def guard(message: str) -> tuple[bool, str | None]:
@@ -28,8 +37,7 @@ def guard(message: str) -> tuple[bool, str | None]:
     Run a user message through the NeMo rails gate.
 
     Returns:
-        (True,  rail_response) — a rail fired; return this response immediately,
-                                skip the RAG pipeline entirely.
+        (True,  rail_response) — a rail fired; return this response immediately.
         (False, None)          — message is clean; proceed to LangGraph.
     """
     if _rails is None:
